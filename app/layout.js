@@ -7,6 +7,9 @@ const clerkEnabled = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 export const metadata = {
   title: 'Perspective Machine — Multi-Lens AI Analysis',
   description: 'Spin the dial. See your idea through 8 minds and 4 synthesis engines.',
+  icons: {
+    icon: '/favicon.png', // Ye public folder se file utha lega
+  },
 }
 
 export default function RootLayout({ children }) {

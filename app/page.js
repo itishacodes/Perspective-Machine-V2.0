@@ -2,25 +2,44 @@
 
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { v4 as uuidv4 } from 'uuid'
-import { User, HelpCircle, Keyboard, Cog, Settings, History, FilePlus2, ChevronRight, ChevronDown } from 'lucide-react'
+import { User, HelpCircle, Keyboard, Cog, Settings, History, FilePlus2, ChevronRight, ChevronDown, Lock } from 'lucide-react'
 import DialMachine from '@/components/DialMachine'
 import TerminalSidebar from '@/components/TerminalSidebar'
 import AuthControls from '@/components/AuthControls'
 import HelpOverlay from '@/components/HelpOverlay'
 import { PERSPECTIVES, ENGINES, getPerspective, getEngine } from '@/lib/perspectives'
+import { useAuth, SignInButton } from '@clerk/nextjs'
 
 const CLERK_ENABLED = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
 const EXAMPLES = [
-  'How does AI impact designer roles?',
-  'Banning smartphones in all schools',
-  'A premium AI tutor for medical students',
+  'Auto-debugging coding agent with write permissions',
+  'Multi-agent customer support with human escalation',
+  'Self-improving prompt optimization feedback loops',
 ]
 
 export default function App() {
+  if (CLERK_ENABLED) {
+    return <AppWithClerk />
+  }
+  return <AppContent isSignedIn={true} isLoaded={true} />
+}
+
+function AppWithClerk() {
+  const { isSignedIn } = useAuth()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  return <AppContent isSignedIn={mounted ? isSignedIn : false} isLoaded={mounted} />
+}
+
+function AppContent({ isSignedIn, isLoaded }) {
   const [sessionId, setSessionId] = useState(null)
-  const [topic, setTopic] = useState('How does AI impact designer roles?')
-  const [activeIndex, setActiveIndex] = useState(2)
+  const [topic, setTopic] = useState('Auto-debugging coding agent with write permissions')
+  const [activeIndex, setActiveIndex] = useState(0)
   const [result, setResult] = useState(null)
   const [header, setHeader] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -120,7 +139,7 @@ export default function App() {
   return (
     <div className="min-h-screen w-full" style={{ color: '#2B3A2A' }}>
       <header className="px-6 py-4 flex items-center justify-between border-b pm-line">
-        <h1 className="font-mono-c font-bold tracking-[0.12em] text-lg">PERSPECTIVE MACHINE <span className="opacity-50">| V.1.0</span></h1>
+        <h1 className="font-mono-c font-bold tracking-[0.12em] text-lg">PERSPECTIVE MACHINE <span className="opacity-50">| V.2.0-AGENTIC</span></h1>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="relative flex h-2 w-2">
@@ -138,7 +157,7 @@ export default function App() {
         <aside className="order-2 lg:order-1">
           <div className="pm-panel p-5 flex flex-col min-h-[560px]">
             <Section title="HOW TO USE" body="Type an idea below, spin the dial to a mind, then press CONNECT to run that perspective." />
-            <Section title="ABOUT SYSTEM" body="Eight expert lenses + four synthesis engines reason over your input in real time." />
+            <Section title="ABOUT SYSTEM" body="Eight expert agentic AI engineering lenses + four synthesis engines analyze your design." />
             <Section title="SYSTEM EXPLANATION" body="A physical-feeling reasoning machine: every node is a distinct point of view on the same question." />
 
             <div className="mt-auto pt-5 space-y-2">
@@ -160,7 +179,20 @@ export default function App() {
                         {openT && (
                           <div className="border-t pm-line px-2 py-1.5 space-y-1">
                             {items.map((h) => {
-                              const colorMap = { 'Investor': '#FF6B6B', 'Consensus': '#F1E84A', 'Blind Spot': '#FF6B6B', 'Recruiter': '#9B59B6', 'Startup Founder': '#E67E22', 'Designer': '#27AE60', 'Conflict': '#4ECDC4' };
+                              const colorMap = {
+                                'Agent Architect': '#4F7CFF',
+                                'Evaluator / QA': '#2DD4A7',
+                                'Red Teamer / Security': '#FF6B6B',
+                                'Infra & Scale': '#36D6E7',
+                                'Tool Integrator': '#FF8A3D',
+                                'RAG & Context': '#FFD23F',
+                                'UX/Interaction Designer': '#FF9EC4',
+                                'Product / Business': '#B57EDC',
+                                'Consensus': '#2DD4A7',
+                                'Blind Spot': '#FF8A3D',
+                                'Conflict': '#FF6B6B',
+                                'Evolution': '#4F7CFF'
+                              };
                               const color = colorMap[h.label] || (h.mode === 'engine' ? getEngine(h.engine)?.color : getPerspective(h.perspective)?.color) || '#2B3A2A';
                               return (
                                 <button key={h.id} onClick={() => openHistory(h)} className="w-full text-left flex items-center gap-2 px-1 py-1 rounded hover:bg-[#F1E84A] transition-colors">
@@ -190,9 +222,21 @@ export default function App() {
                      <span className="font-mono-c text-[10px] tracking-[0.15em] opacity-70">YOUR INPUT</span>
                      <Keyboard size={16} className="opacity-70" />
                    </div>
-                   <textarea value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="How does AI impact designer roles?" rows={3} className="w-full bg-transparent font-serif-c text-xl leading-snug resize-none focus:outline-none placeholder:opacity-40" style={{ color: '#2B3A2A' }} />
+                   <textarea value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Auto-debugging coding agent with write permissions" rows={3} className="w-full bg-transparent font-serif-c text-xl leading-snug resize-none focus:outline-none placeholder:opacity-40" style={{ color: '#2B3A2A' }} />
                    <div className="flex items-center justify-between mt-2">
-                     <button onClick={runPersona} disabled={loading} className="font-mono-c text-[11px] tracking-wide px-5 py-2 rounded-lg border disabled:opacity-50 transition-transform hover:-translate-y-0.5" style={{ background: '#CBA9F0', borderColor: '#2B3A2A' }}>{loading ? 'CONNECTING\u2026' : 'CONNECT'}</button>
+                     {!isLoaded ? (
+                       <button disabled className="font-mono-c text-[11px] tracking-wide px-5 py-2 rounded-lg border disabled:opacity-50" style={{ background: '#CBA9F0', borderColor: '#2B3A2A' }}>
+                         CONNECTING…
+                       </button>
+                     ) : CLERK_ENABLED && !isSignedIn ? (
+                       <SignInButton mode="modal">
+                         <button className="font-mono-c text-[11px] tracking-wider font-bold px-5 py-2 rounded-lg border transition-transform hover:-translate-y-0.5 hover:bg-[#F1E84A] text-white" style={{ background: '#FF6B6B', borderColor: '#2B3A2A' }}>
+                           SIGN IN TO CONNECT
+                         </button>
+                       </SignInButton>
+                     ) : (
+                       <button onClick={runPersona} disabled={loading} className="font-mono-c text-[11px] tracking-wide px-5 py-2 rounded-lg border disabled:opacity-50 transition-transform hover:-translate-y-0.5" style={{ background: '#CBA9F0', borderColor: '#2B3A2A' }}>{loading ? 'CONNECTING\u2026' : 'CONNECT'}</button>
+                     )}
                      <div className="flex items-center gap-0.5 opacity-50"><Cog size={22} className="gear-spin" /><Settings size={16} className="gear-spin-rev" /></div>
                    </div>
                  </div>
@@ -206,7 +250,7 @@ export default function App() {
         </section>
 
         <aside className="order-3 lg:order-3 lg:h-[calc(100vh-110px)] lg:sticky lg:top-5 min-h-[480px]">
-          <TerminalSidebar result={result} loading={loading} error={error} header={header} engines={ENGINES} onEngine={runEngine} />
+          <TerminalSidebar result={result} loading={loading} error={error} header={header} engines={ENGINES} onEngine={runEngine} isSignedIn={isSignedIn} />
         </aside>
       </main>
       <HelpOverlay open={showHelp} onClose={() => setShowHelp(false)} />

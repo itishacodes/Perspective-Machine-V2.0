@@ -64,7 +64,7 @@ export default function HelpOverlay({ open, onClose }) {
                   </div>
                 )
               })}
-              <p className="font-mono-c text-[10px] opacity-50 text-center pt-2">Perspective Machine · V.1.0 · Llama 3 (via Groq) live</p>
+              <p className="font-mono-c text-[10px] opacity-50 text-center pt-2">Perspective Machine · V.2.0 · Llama 3 (via Groq) live</p>
             </div>
           </motion.aside>
         </>

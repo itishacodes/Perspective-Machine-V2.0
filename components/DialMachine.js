@@ -24,7 +24,7 @@ export default function DialMachine({ perspectives, activeIndex, onSelect, size 
   const nodeW = size * 0.205
   const nodeH = size * 0.13
   const ringD = radius * 2
-  const spring = { type: 'spring', stiffness: 60, damping: 13, mass: 1 }
+  const spring = { type: 'spring', stiffness: 20, damping: 13, mass: 1.2 }
 
   useEffect(() => {
     const desired = -activeIndex * step
@@ -52,6 +52,7 @@ export default function DialMachine({ perspectives, activeIndex, onSelect, size 
       <motion.div
         className="absolute inset-0 z-10"
         style={{ transformOrigin: '50% 50%' }}
+        initial={{ rotate: -360 }}
         animate={{ rotate: angle }}
         transition={spring}
       >
@@ -65,6 +66,7 @@ export default function DialMachine({ perspectives, activeIndex, onSelect, size 
               <motion.button
                 type="button"
                 onClick={() => onSelect(i)}
+                initial={{ rotate: 360 }}
                 animate={{ rotate: -angle }}
                 transition={spring}
                 whileHover={{ scale: 1.06 }}

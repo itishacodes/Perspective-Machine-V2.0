@@ -3,6 +3,11 @@
 import { useState } from 'react'
 import { ToggleLeft, ToggleRight, Lock } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { SignInButton } from '@clerk/nextjs'
+import dynamic from 'next/dynamic'
+
+const Mermaid = dynamic(() => import('@/components/Mermaid'), { ssr: false })
+const CLERK_ENABLED = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
 // Define your color map here
 const perspectiveColors = {
@@ -32,7 +37,95 @@ function ScoreMeter({ score = 0, label = 'Confidence' }) {
   )
 }
 
-export default function TerminalSidebar({ result, loading, error, header, engines = [], onEngine, explorations = [] }) {
+function renderBoldText(str) {
+  if (!str) return null;
+  
+  const parts = [];
+  const regex = /\*\*([\s\S]*?)\*\*/g;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = regex.exec(str)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({ type: 'text', content: str.substring(lastIndex, match.index) });
+    }
+    parts.push({ type: 'bold', content: match[1] });
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < str.length) {
+    parts.push({ type: 'text', content: str.substring(lastIndex) });
+  }
+
+  if (parts.length === 0) {
+    return str;
+  }
+
+  return (
+    <>
+      {parts.map((p, idx) => {
+        if (p.type === 'bold') {
+          return <strong key={idx} className="font-bold text-[#2B3A2A]">{p.content}</strong>;
+        }
+        return p.content;
+      })}
+    </>
+  );
+}
+
+function renderSectionContent(text) {
+  if (text === null || text === undefined) return null;
+
+  if (Array.isArray(text)) {
+    return (
+      <ul className="list-disc pl-4 space-y-2 font-serif-c text-sm leading-relaxed text-[#2B3A2A]">
+        {text.map((item, idx) => {
+          const strItem = String(item).trim();
+          const cleanItem = strItem
+            .replace(/^[-•]\s*/, '')
+            .replace(/^\*\s+/, '')
+            .replace(/^\d+\.\s*/, '');
+          return <li key={idx}>{renderBoldText(cleanItem)}</li>;
+        })}
+      </ul>
+    );
+  }
+
+  if (typeof text !== 'string') {
+    if (typeof text === 'object') {
+      try {
+        return <p className="font-serif-c text-sm leading-relaxed text-[#2B3A2A] whitespace-pre-wrap">{JSON.stringify(text)}</p>;
+      } catch (e) {
+        return null;
+      }
+    }
+    return <p className="font-serif-c text-sm leading-relaxed text-[#2B3A2A] whitespace-pre-wrap">{String(text)}</p>;
+  }
+
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  
+  if (lines.length > 1 || lines.some(l => l.startsWith('-') || l.startsWith('•') || l.startsWith('*') || /^\d+\./.test(l))) {
+    return (
+      <ul className="list-disc pl-4 space-y-2 font-serif-c text-sm leading-relaxed text-[#2B3A2A]">
+        {lines.map((line, idx) => {
+          const cleanLine = line
+            .replace(/^[-•]\s*/, '')
+            .replace(/^\*\s+/, '')
+            .replace(/^\d+\.\s*/, '');
+          return <li key={idx}>{renderBoldText(cleanLine)}</li>;
+        })}
+      </ul>
+    );
+  }
+
+  return (
+    <p className="font-serif-c text-sm leading-relaxed text-[#2B3A2A] whitespace-pre-wrap">
+      {renderBoldText(text)}
+    </p>
+  );
+}
+
+export default function TerminalSidebar({ result, loading, error, header, engines = [], onEngine, explorations = [], isSignedIn }) {
   const [compare, setCompare] = useState(false)
 
   return (
@@ -63,7 +156,12 @@ export default function TerminalSidebar({ result, loading, error, header, engine
                   {result.sections?.map((s, i) => (
                     <motion.div key={i} className="border-l-2 border-[#F1E84A] pl-4">
                       <p className="font-mono-c text-[10px] font-bold tracking-widest uppercase text-[#2B3A2A] opacity-60 mb-1.5">{s.tag}</p>
-                      <p className="font-serif-c text-sm leading-relaxed text-[#2B3A2A]">{s.text}</p>
+                      {renderSectionContent(s.text)}
+                      {s.diagram && (
+                        <div className="mt-3">
+                          <Mermaid chart={s.diagram} />
+                        </div>
+                      )}
                     </motion.div>
                   ))}
                 </div>
@@ -74,18 +172,30 @@ export default function TerminalSidebar({ result, loading, error, header, engine
 
         {/* Engine Section with Colored Dots */}
         <div className="space-y-1 pb-4">
-          {engines.map((e) => (
-            <button 
-              key={e.id} 
-              onClick={() => onEngine(e)} 
-              className="w-full pm-card p-3 text-[11px] font-mono-c tracking-widest uppercase flex items-center gap-3 hover:bg-[#F1E84A] border-b border-[#2B3A2A]"
-            >
-              
-              <Lock size={12} className="opacity-70" /> 
-              {e.action || e.label}
-              
-            </button>
-          ))}
+          {engines.map((e) => {
+            if (CLERK_ENABLED && !isSignedIn) {
+              return (
+                <SignInButton mode="modal" key={e.id}>
+                  <button 
+                    className="w-full pm-card p-3 text-[11px] font-mono-c tracking-widest uppercase flex items-center gap-3 hover:bg-[#FF6B6B] hover:text-white border-b border-[#2B3A2A] transition-colors cursor-pointer text-left"
+                  >
+                    <Lock size={12} className="opacity-70" /> 
+                    {e.action || e.label} (SIGN IN)
+                  </button>
+                </SignInButton>
+              )
+            }
+            return (
+              <button 
+                key={e.id} 
+                onClick={() => onEngine(e)} 
+                className="w-full pm-card p-3 text-[11px] font-mono-c tracking-widest uppercase flex items-center gap-3 hover:bg-[#F1E84A] border-b border-[#2B3A2A] transition-colors text-left"
+              >
+                <Lock size={12} className="opacity-70" /> 
+                {e.action || e.label}
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>
