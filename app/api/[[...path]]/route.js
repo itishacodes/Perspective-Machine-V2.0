@@ -11,7 +11,7 @@ let globalDb = null;
 async function connectToMongo() {
   if (globalDb) return globalDb; // Agar pehle se connected hai, toh wahi return karo
 
-  const client = new MongoClient(process.env.MONGO_URL);
+  const client = new MongoClient(process.env.MONGO_URL, { serverSelectionTimeoutMS: 5000 });
   await client.connect();
   globalDb = client.db(process.env.DB_NAME || "PerspectiveMachineDB");
   
@@ -30,7 +30,7 @@ const openai = new OpenAI({
   apiKey: process.env.GROQ_API_KEY,
   baseURL: 'https://api.groq.com/openai/v1',
 });
-const MODEL = 'llama-3.3-70b-versatile';
+const MODEL = 'openai/gpt-oss-120b';
 
 const PERSONAS = {
   architect: {
@@ -152,23 +152,31 @@ ${JSON_SPEC}`;
 async function handleRoute(request, { params }) {
   const { path = [] } = params;
   const route = `/${path.join('/')}`;
-  const db = await connectToMongo();
-  const { userId } = await getAuthUserId();
   
   try {
+    const { userId } = await getAuthUserId();
+
     if (route === '/analyze' && request.method === 'POST') {
       const { topic, mode, perspective, engine } = await request.json();
       const { parsed, label } = await runAnalysis({ mode, topic, perspective, engine });
       const exploration = { id: uuidv4(), userId, topic, mode, result: parsed, label, perspective, engine, createdAt: new Date() };
-      await db.collection('explorations').insertOne(exploration);
+      // History is optional: a database problem must not hide the result
+      try {
+        const db = await connectToMongo();
+        await db.collection('explorations').insertOne(exploration);
+      } catch (e) {
+        console.error('Could not save exploration:', e.message);
+      }
       return NextResponse.json(exploration);
     }
     if (route === '/explorations' && request.method === 'GET') {
+      const db = await connectToMongo();
       const items = await db.collection('explorations').find({ userId: userId || null }).sort({ createdAt: -1 }).limit(60).toArray();
       return NextResponse.json(items);
     }
     return NextResponse.json({ error: 'Not Found' }, { status: 404 });
   } catch (error) {
+    console.error(error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

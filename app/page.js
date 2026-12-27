@@ -100,7 +100,7 @@ function AppContent({ isSignedIn, isLoaded }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...payload, topic, sessionId }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({ error: `Server error (${r.status}). Check the Vercel logs.` }));
       if (!r.ok) throw new Error(d.error || 'Analysis failed');
       
       setResult(d.result); 
